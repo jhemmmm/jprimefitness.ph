@@ -494,8 +494,6 @@ class PosSaleService
                 'details' => [
                     'rate_plan_id' => $ratePlan?->id,
                     'phone' => $data['customer_phone'] ?? null,
-                    'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
-                    'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
                     'line_items' => [[
                         'name' => $ratePlan?->name ?: 'Walk-in',
                         'description' => $data['customer_phone'] ?? null,
@@ -516,8 +514,6 @@ class PosSaleService
                 'attendee_type' => Attendance::TYPE_WALK_IN,
                 'name' => $saleTransaction->customer_name,
                 'phone' => $data['customer_phone'] ?? null,
-                'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
-                'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
                 'checked_in_at' => $saleTransaction->sold_at,
                 'recorded_by' => $processedBy->id,
                 'source' => Attendance::SOURCE_MANUAL,

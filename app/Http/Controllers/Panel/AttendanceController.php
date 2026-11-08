@@ -113,7 +113,7 @@ class AttendanceController extends Controller
         ]);
 
         if ($attendance->attendee_type === 'walk_in') {
-            // Older walk-ins were saved without contact details, so editing them must not demand any.
+            // Older walk-ins were saved without a phone, so editing them must not demand one.
             $data = array_merge($data, $this->validatedWalkIn($request, 'nullable'));
         } elseif ($attendance->user) {
             $data['name'] = $attendance->user->name;
@@ -186,15 +186,13 @@ class AttendanceController extends Controller
     }
 
     /**
-     * @return array{name:string, phone:?string, emergency_contact_name:?string, emergency_contact_phone:?string}
+     * @return array{name:string, phone:?string}
      */
-    private function validatedWalkIn(Request $request, string $contactRule): array
+    private function validatedWalkIn(Request $request, string $phoneRule): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'phone' => [$contactRule, 'string', 'max:50'],
-            'emergency_contact_name' => [$contactRule, 'string', 'max:150'],
-            'emergency_contact_phone' => [$contactRule, 'string', 'max:50'],
+            'phone' => [$phoneRule, 'string', 'max:50'],
         ]);
     }
 
@@ -225,8 +223,6 @@ class AttendanceController extends Controller
             'user_id' => $attendance->user_id,
             'name' => $attendance->name ?: $attendance->user?->name,
             'phone' => $attendance->phone,
-            'emergency_contact_name' => $attendance->emergency_contact_name,
-            'emergency_contact_phone' => $attendance->emergency_contact_phone,
             'checked_in_at' => $attendance->checked_in_at?->toISOString(),
             'checked_out_at' => $attendance->checked_out_at?->toISOString(),
             'notes' => $attendance->notes,

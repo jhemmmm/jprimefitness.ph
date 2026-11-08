@@ -28,8 +28,6 @@ class Attendance extends Model
         'user_id',
         'name',
         'phone',
-        'emergency_contact_name',
-        'emergency_contact_phone',
         'checked_in_at',
         'checked_out_at',
         'notes',

@@ -53,9 +53,6 @@ class KioskAttendanceController extends Controller
             'status' => ['required', Rule::in(['success', 'failed'])],
             'name' => ['required', 'string', 'max:150'],
             'phone' => ['required', 'string', 'max:32'],
-            // Required on the kiosk form, but older APKs don't send them and a 422 drops the visit.
-            'emergency_contact_name' => ['nullable', 'string', 'max:150'],
-            'emergency_contact_phone' => ['nullable', 'string', 'max:32'],
             'payment_method' => ['required', Rule::in(['counter', 'online'])],
             'payment_status' => ['required', Rule::in(['pending', 'paid', 'timeout', 'cancelled'])],
             'payment_reference' => ['nullable', 'string', 'max:64'],
@@ -95,8 +92,6 @@ class KioskAttendanceController extends Controller
                 'user_id' => null,
                 'name' => $data['name'],
                 'phone' => $data['phone'],
-                'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
-                'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
                 'checked_in_at' => $occurredAt,
                 'checked_out_at' => null,
                 'notes' => $this->encodeWalkInNotes($data, $payment),
