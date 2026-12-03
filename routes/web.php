@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/terms', [HomeController::class, 'terms'])->name('terms');
+Route::get('/refund-policy', [HomeController::class, 'refundPolicy'])->name('refund-policy');
 
 Route::post('/register', [RegistrationController::class, 'store'])->middleware('throttle:10,1')->name('register');
 // Unlisted: reached only through the signed link mailed to the member.

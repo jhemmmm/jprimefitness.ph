@@ -115,6 +115,7 @@
                         <li><a href="/#register">Join</a></li>
                         <li><a href="/#contact">Contact</a></li>
                         <li><a href="/terms">Terms &amp; Conditions</a></li>
+                        <li><a href="/refund-policy">Refund Policy</a></li>
                     </ul>
                 </div>
 

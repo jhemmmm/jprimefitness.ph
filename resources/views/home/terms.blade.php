@@ -54,9 +54,10 @@
         {{-- 4 --}}
         <h5 class="fw-bold mt-5 mb-3">4. Cancellation and Refund Policy</h5>
         <p>
-            Memberships are generally non-refundable once activated. Refund requests before activation may be
-            considered on a case-by-case basis at the sole discretion of management. To request a refund or discuss
-            your membership, please contact us directly at the gym or through our official email.
+            Refunds are available only for unused memberships that were never activated, and for duplicate or
+            failed charges, if requested within 7 days of payment. See our
+            <a href="/refund-policy" class="text-danger fw-semibold">Refund Policy</a> for eligibility and how to
+            request a refund.
         </p>
         <p>
             The Gym reserves the right to cancel or suspend a membership without refund if a member is found to be

@@ -16,4 +16,9 @@ class HomeController extends Controller
     {
         return view('home.terms');
     }
+
+    public function refundPolicy(): View
+    {
+        return view('home.refund-policy');
+    }
 }

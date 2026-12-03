@@ -145,7 +145,7 @@
                <div class="form-check mt-3 mb-3">
                   <input v-model="form.terms_accepted" class="form-check-input" :class="{ 'is-invalid': errors.terms_accepted }" type="checkbox" id="terms_accepted" />
                   <label class="form-check-label small" for="terms_accepted">
-                     I agree to the <a href="/terms" target="_blank" class="text-danger">Terms and Conditions</a>
+                     I agree to the <a href="/terms" target="_blank" class="text-danger">Terms and Conditions</a> and <a href="/refund-policy" target="_blank" class="text-danger">Refund Policy</a>
                      and confirm my membership activates only after payment is confirmed.
                   </label>
                   <div class="invalid-feedback d-block" v-if="errors.terms_accepted">{{ errors.terms_accepted[0] }}</div>
