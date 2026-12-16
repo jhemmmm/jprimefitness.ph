@@ -676,6 +676,50 @@ class EmployeeController extends Controller
     }
 
     /**
+     * Void the approval of an unpaid payroll, returning it to draft and
+     * restoring the cash advance repayments made at approval.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function voidPayroll(User $employee, Payroll $payroll): JsonResponse
+    {
+        abort_if($payroll->employee_id !== $employee->id, 404);
+
+        DB::transaction(function () use ($payroll) {
+            $locked = Payroll::whereKey($payroll->getKey())->lockForUpdate()->firstOrFail();
+            abort_if($locked->status !== Payroll::STATUS_APPROVED, 422, 'Only approved payrolls can be voided.');
+            abort_if($locked->payouts()->exists(), 422, 'Payrolls with payouts cannot be voided.');
+
+            CashAdvanceRepayment::where('payroll_id', $locked->id)->get()->each(function (CashAdvanceRepayment $repayment) {
+                $advance = CashAdvance::whereKey($repayment->cash_advance_id)->lockForUpdate()->firstOrFail();
+                $advance->repaid_amount = round((float) $advance->repaid_amount - (float) $repayment->amount, 2);
+                $advance->save();
+                $repayment->delete();
+            });
+
+            $locked->status = Payroll::STATUS_DRAFT;
+            $locked->approved_by = null;
+            $locked->approved_at = null;
+            $locked->save();
+        });
+
+        $payroll = $payroll->fresh(['employee:id,name']);
+
+        $this->systemActivityService->recordSubjectEvent(
+            SystemActivity::SUBJECT_PAYROLL,
+            $payroll->id,
+            'voided',
+            $this->payrollSystemActivitySnapshot($payroll, $employee),
+            [],
+            auth()->id(),
+            auth()->user()?->name,
+            now(),
+        );
+
+        return response()->json($this->serializePayroll($payroll));
+    }
+
+    /**
      * Return payroll suggestions for an employee.
      *
      * @return \Illuminate\Http\JsonResponse
@@ -832,6 +876,10 @@ class EmployeeController extends Controller
         ]);
 
         $payout = DB::transaction(function () use ($payroll, $employee, $data): Payout {
+            // Serialize against voidPayroll so a payout can't land on a payroll being voided.
+            $locked = Payroll::whereKey($payroll->getKey())->lockForUpdate()->firstOrFail();
+            abort_if(! in_array($locked->status, [Payroll::STATUS_APPROVED, Payroll::STATUS_PARTIALLY_PAID], true), 422, 'Payroll must be approved before adding a payout.');
+
             if ($data['method'] === Payout::METHOD_CASH) {
                 $this->cashDrawerService->requireOpenSession('Open the cash drawer before releasing a cash payout.');
             }

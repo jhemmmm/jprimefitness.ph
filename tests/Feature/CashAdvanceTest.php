@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\BusinessProfile;
 use App\Models\CashAdvance;
+use App\Models\CashAdvanceRepayment;
 use App\Models\CashDrawerSession;
 use App\Models\CashLedgerEntry;
+use App\Models\Payout;
 use App\Models\Payroll;
+use App\Models\SystemActivity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Spatie\Permission\Models\Permission;
@@ -30,6 +33,8 @@ class CashAdvanceTest extends TestCase
 
         $managerRole = Role::findOrCreate('manager');
         Role::findOrCreate('staff');
+        Role::findOrCreate('admin')->givePermissionTo('manage employees');
+        Role::findOrCreate('super admin')->givePermissionTo(['manage employees', Permission::findOrCreate('void payrolls')]);
         $managerRole->givePermissionTo(Permission::findOrCreate('manage employees'));
 
         BusinessProfile::factory()->create([
@@ -366,6 +371,114 @@ class CashAdvanceTest extends TestCase
         $this->actingAs($this->employee)
             ->postJson("/panel/employees/{$this->employee->id}/cash-advances/{$advance->id}/void", ['reason' => 'Not allowed'])
             ->assertForbidden();
+    }
+
+    public function test_super_admin_can_void_an_approved_payroll_and_restore_advances(): void
+    {
+        [$older, $newer, $payrollId] = $this->approvedPayrollSpanningTwoAdvances();
+        $superAdmin = $this->createEmployeeWithRole('super admin', 'Super Admin');
+
+        $this->actingAs($superAdmin)
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls/{$payrollId}/void")
+            ->assertOk()
+            ->assertJsonPath('status', Payroll::STATUS_DRAFT);
+
+        $payroll = Payroll::find($payrollId);
+        $this->assertNull($payroll->approved_by);
+        $this->assertNull($payroll->approved_at);
+        $this->assertSame(0.0, (float) $older->fresh()->repaid_amount);
+        $this->assertSame(0.0, (float) $newer->fresh()->repaid_amount);
+        $this->assertSame(0, CashAdvanceRepayment::where('payroll_id', $payrollId)->count());
+        $this->assertDatabaseHas('system_activities', [
+            'subject_type' => SystemActivity::SUBJECT_PAYROLL,
+            'subject_id' => $payrollId,
+            'event' => 'voided',
+        ]);
+
+        $this->actingAs($this->manager)
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls/{$payrollId}/approve")
+            ->assertOk();
+    }
+
+    public function test_cannot_void_a_payroll_that_has_payouts(): void
+    {
+        [, , $payrollId] = $this->approvedPayrollSpanningTwoAdvances();
+        $superAdmin = $this->createEmployeeWithRole('super admin', 'Super Admin');
+
+        Payout::create([
+            'payroll_id' => $payrollId,
+            'employee_id' => $this->employee->id,
+            'amount' => 100,
+            'method' => Payout::METHOD_CASH,
+            'released_by' => $superAdmin->id,
+            'paid_at' => now(),
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls/{$payrollId}/void")
+            ->assertUnprocessable();
+
+        $this->assertSame(2, CashAdvanceRepayment::where('payroll_id', $payrollId)->count());
+    }
+
+    public function test_cannot_void_a_draft_payroll(): void
+    {
+        $payrollId = $this->actingAs($this->manager)
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls", [
+                'period_start' => '2026-07-01',
+                'period_end' => '2026-07-15',
+                'gross_amount' => 1000,
+            ])
+            ->assertCreated()
+            ->json('id');
+
+        $this->actingAs($this->createEmployeeWithRole('super admin', 'Super Admin'))
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls/{$payrollId}/void")
+            ->assertUnprocessable();
+    }
+
+    public function test_admin_cannot_void_a_payroll(): void
+    {
+        [, , $payrollId] = $this->approvedPayrollSpanningTwoAdvances();
+
+        $this->actingAs($this->createEmployeeWithRole('admin', 'Plain Admin'))
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls/{$payrollId}/void")
+            ->assertForbidden();
+
+        $this->assertSame(Payroll::STATUS_APPROVED, Payroll::find($payrollId)->status);
+    }
+
+    /**
+     * @return array{0: CashAdvance, 1: CashAdvance, 2: int}
+     */
+    private function approvedPayrollSpanningTwoAdvances(): array
+    {
+        $older = CashAdvance::factory()->create([
+            'employee_id' => $this->employee->id,
+            'amount' => 100,
+            'paid_at' => now()->subDays(10),
+        ]);
+        $newer = CashAdvance::factory()->create([
+            'employee_id' => $this->employee->id,
+            'amount' => 50,
+            'paid_at' => now()->subDay(),
+        ]);
+
+        $payrollId = $this->actingAs($this->manager)
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls", [
+                'period_start' => '2026-07-01',
+                'period_end' => '2026-07-15',
+                'gross_amount' => 1000,
+                'cash_advance_deductions' => 120,
+            ])
+            ->assertCreated()
+            ->json('id');
+
+        $this->actingAs($this->manager)
+            ->postJson("/panel/employees/{$this->employee->id}/payrolls/{$payrollId}/approve")
+            ->assertOk();
+
+        return [$older, $newer, $payrollId];
     }
 
     private function cashAdvanceOutstanding(User $employee): float

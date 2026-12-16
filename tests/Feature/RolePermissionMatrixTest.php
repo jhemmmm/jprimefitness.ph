@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\BusinessProfile;
+use App\Models\Payroll;
 use App\Models\SaleTransaction;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -34,6 +35,7 @@ class RolePermissionMatrixTest extends TestCase
         'manage employee attendance' => ['GET', '/panel/attendance/list'],
         'manage sales' => ['GET', '/panel/sales/context'],
         'void sales' => ['POST', '/panel/sales/{sale}/void'],
+        'void payrolls' => ['POST', '/panel/employees/{member}/payrolls/{payroll}/void'],
         'manage pricing' => ['GET', '/panel/pricing/data'],
         'manage inventory' => ['GET', '/panel/inventory/list'],
         'manage cash drawer' => ['GET', '/panel/cash-drawer/data'],
@@ -73,7 +75,16 @@ class RolePermissionMatrixTest extends TestCase
         $member = User::factory()->create(['status' => User::STATUS_ACTIVE]);
         $member->assignRole('member');
         $sale = SaleTransaction::factory()->create();
-        $url = strtr($url, ['{member}' => $member->id, '{sale}' => $sale->id]);
+        $payroll = Payroll::create([
+            'employee_id' => $member->id,
+            'pay_frequency' => 'semi_monthly',
+            'period_start' => '2026-03-01',
+            'period_end' => '2026-03-15',
+            'gross_amount' => 1000,
+            'net_amount' => 1000,
+            'status' => Payroll::STATUS_DRAFT,
+        ]);
+        $url = strtr($url, ['{member}' => $member->id, '{sale}' => $sale->id, '{payroll}' => $payroll->id]);
 
         $response = $this->actingAs($user)->json($method, $url);
 

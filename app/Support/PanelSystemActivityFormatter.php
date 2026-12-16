@@ -99,6 +99,7 @@ class PanelSystemActivityFormatter
                 'created' => 'Payroll created',
                 'approved' => 'Payroll approved',
                 'cancelled' => 'Payroll cancelled',
+                'voided' => 'Payroll approval voided',
                 default => 'Payroll updated',
             },
             SystemActivity::SUBJECT_PAYOUT => 'Payout created',
@@ -407,6 +408,7 @@ class PanelSystemActivityFormatter
             'created' => 'A payroll for '.$employeeName.' covering '.$period.' with net pay of '.$netAmount.' was created.',
             'approved' => 'The payroll for '.$employeeName.' covering '.$period.' was approved.',
             'cancelled' => 'The payroll for '.$employeeName.' covering '.$period.' was cancelled.',
+            'voided' => 'The approval of the payroll for '.$employeeName.' covering '.$period.' was voided.',
             default => 'The payroll for '.$employeeName.' covering '.$period.' was updated.',
         };
     }

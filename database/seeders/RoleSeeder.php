@@ -34,12 +34,17 @@ class RoleSeeder extends Seeder
     ];
 
     /**
+     * Held by the super admin only.
+     */
+    public const SUPER_ADMIN_ONLY = ['void payrolls'];
+
+    /**
      * Role => permissions. Staff (gym cleaners/helpers) and coach are self-service
      * only (own record + My Dashboard; coaches also log their own PT sessions); add
      * `cashier` to either when they cover the front desk. Member never reaches the panel.
      */
     public const MATRIX = [
-        'super admin' => self::ADMIN_PERMISSIONS,
+        'super admin' => [...self::ADMIN_PERMISSIONS, ...self::SUPER_ADMIN_ONLY],
         'admin' => self::ADMIN_PERMISSIONS,
         'manager' => [
             'access panel',

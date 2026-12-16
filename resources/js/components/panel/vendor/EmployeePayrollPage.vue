@@ -107,6 +107,9 @@
                            <button v-if="canManage && p.status === 'draft'" class="btn btn-sm btn-outline-warning" title="Cancel" @click="confirmCancel(p)">
                               <i class="bi bi-x-circle tbl-icon"></i>
                            </button>
+                           <button v-if="canVoidPayroll(p)" class="btn btn-sm btn-outline-danger" title="Void Approval" @click="confirmVoid(p)">
+                              <i class="bi bi-arrow-counterclockwise tbl-icon"></i>
+                           </button>
                         </div>
                      </td>
                   </tr>
@@ -144,6 +147,9 @@
                            <li><hr class="dropdown-divider" /></li>
                            <li v-if="canManage && p.status === 'draft'">
                               <a class="dropdown-item text-warning" href="#" @click.prevent="confirmCancel(p)"><i class="bi bi-x-circle me-2"></i>Cancel Payroll</a>
+                           </li>
+                           <li v-if="canVoidPayroll(p)">
+                              <a class="dropdown-item text-danger" href="#" @click.prevent="confirmVoid(p)"><i class="bi bi-arrow-counterclockwise me-2"></i>Void Approval</a>
                            </li>
                         </ul>
                      </div>
@@ -245,6 +251,23 @@
             </div>
          </div>
       </div>
+
+      <!-- Void Approval Modal -->
+      <div class="modal fade" tabindex="-1" ref="voidModal">
+         <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+               <div class="modal-header border-0 pb-0">
+                  <h5 class="modal-title fw-bold">Void Approval?</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+               </div>
+               <div class="modal-body pt-1 text-muted small">This payroll returns to draft. Cash advance repayments made at approval are restored.</div>
+               <div class="modal-footer border-0 pt-0">
+                  <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                  <button class="btn btn-danger btn-sm" :disabled="voiding" @click="doVoid"><span v-if="voiding" class="spinner-border spinner-border-sm me-1"></span>Void Approval</button>
+               </div>
+            </div>
+         </div>
+      </div>
    </div>
 </template>
 
@@ -262,6 +285,7 @@ export default {
          loading: true,
          approving: null,
          canceling: false,
+         voiding: false,
          payoutSubmitting: false,
          loadingPayouts: false,
          payrolls: [],
@@ -269,17 +293,20 @@ export default {
          payoutErrors: {},
          pageError: "",
          cancelTarget: null,
+         voidTarget: null,
          payoutTarget: null,
          existingPayouts: [],
          payoutForm: this.emptyPayoutForm(),
          payoutModalInst: null,
          cancelModalInst: null,
+         voidModalInst: null,
       };
    },
 
    mounted: function () {
       this.payoutModalInst = new Modal(this.$refs.payoutModal);
       this.cancelModalInst = new Modal(this.$refs.cancelModal);
+      this.voidModalInst = new Modal(this.$refs.voidModal);
       this.fetchPayrolls();
    },
 
@@ -422,6 +449,27 @@ export default {
             .finally(() => (this.canceling = false));
       },
 
+      confirmVoid: function (p) {
+         this.voidTarget = p;
+         this.voidModalInst.show();
+      },
+
+      doVoid: function () {
+         if (!this.voidTarget) return;
+         this.voiding = true;
+         this.pageError = "";
+         axios
+            .post(`/panel/employees/${this.employee.id}/payrolls/${this.voidTarget.id}/void`)
+            .then((res) => {
+               const idx = this.payrolls.findIndex((p) => p.id === res.data.id);
+               if (idx !== -1) this.payrolls.splice(idx, 1, res.data);
+               this.voidModalInst.hide();
+               this.voidTarget = null;
+            })
+            .catch((err) => (this.pageError = err.response?.data?.message || "Failed to void payroll."))
+            .finally(() => (this.voiding = false));
+      },
+
       emptyPayoutForm: function () {
          return { amount: "", method: "cash", reference_number: "", notes: "", paid_at: toDateTimeInputValue() };
       },
@@ -432,6 +480,10 @@ export default {
 
       canAddPayout: function (payroll) {
          return ["approved", "partially_paid"].includes(payroll.status) && Number(payroll.remaining_balance) > 0;
+      },
+
+      canVoidPayroll: function (payroll) {
+         return this.can("void payrolls") && payroll.status === "approved" && Number(payroll.payouts_count) === 0;
       },
 
       hasPayrollActions: function (payroll) {
